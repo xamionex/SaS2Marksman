@@ -1,0 +1,277 @@
+using System;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Timers;
+using BepInEx;
+using BepInEx.NET.Common;
+using BepInEx.Configuration;
+using Common;
+using HarmonyLib;
+
+namespace SaS2Marksman;
+
+[BepInPlugin(PluginInfo.PluginGuid, PluginInfo.PluginName, PluginInfo.PluginVersion)]
+[BepInDependency("amione.SaS2ModOptions", BepInDependency.DependencyFlags.SoftDependency)]
+public class Plugin : BasePlugin
+{
+    public static Plugin Instance { get; private set; }
+
+    // Mage Markers
+    public static ConfigEntry<bool> MageMarkersEnabled { get; private set; }
+    public static ConfigEntry<string> MageMarkersStyle { get; private set; } // "Icon" | "Arrow"
+    public static ConfigEntry<string> MageMarkersColor { get; private set; } // "R,G,B,A" 0-255
+    public static ConfigEntry<float> MageMarkersSize { get; private set; }
+    public static ConfigEntry<float> MageMarkersMargin { get; private set; }
+
+    public static Color MageMarkersColorParsed { get; private set; } = new(200, 200, 255, 255);
+
+    // Door Markers
+    public static ConfigEntry<bool> DoorMarkersEnabled { get; private set; }
+    public static ConfigEntry<string> DoorMarkersStyle { get; private set; } // "Icon" | "Arrow"
+    public static ConfigEntry<string> DoorMarkersColor { get; private set; } // "R,G,B,A" 0-255
+    public static ConfigEntry<float> DoorMarkersSize { get; private set; }
+    public static ConfigEntry<float> DoorMarkersMargin { get; private set; }
+
+    public static Color DoorMarkersColorParsed { get; private set; } = new(255, 128, 0, 255);
+
+    // Crafted Markers
+    public static ConfigEntry<bool> CraftedMarkersEnabled { get; private set; }
+    public static ConfigEntry<string> CraftedMarkersPosition { get; private set; } // "TopLeft" | "BottomRight"
+
+    // Numbered Ranks
+    public static ConfigEntry<bool> NumberedRanksEnabled { get; private set; }
+    public static ConfigEntry<string> NumberedRanksStyle { get; private set; } // "Default" | "Number" | "Roman"
+
+    //
+
+    private FileSystemWatcher _configWatcher;
+    private Timer _debounceTimer;
+
+    [MethodImpl(MethodImplOptions.NoOptimization | MethodImplOptions.NoInlining)]
+    public override void Load()
+    {
+        Instance = this;
+
+        // Mage Markers
+        MageMarkersEnabled = Config.Bind(
+            "Mage Markers", "Enabled", true,
+            "Show icon/arrow markers pointing to off-screen mages.");
+
+        MageMarkersStyle = Config.Bind(
+            "Mage Markers", "Style", "Icon",
+            "Marker style: Icon (mage head sprite) or Arrow (directional arrow like player markers).");
+
+        MageMarkersColor = Config.Bind(
+            "Mage Markers", "Color", "200,200,255,255",
+            "Marker tint color (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
+
+        MageMarkersSize = Config.Bind(
+            "Mage Markers", "Size", 1.0f,
+            "Marker size multiplier (1.0 = default 64×64 pixels).");
+
+        MageMarkersMargin = Config.Bind(
+            "Mage Markers", "Margin", 60.0f,
+            "Marker Hud Distance Margin (60.0 = default).");
+
+        // Door Markers
+        DoorMarkersEnabled = Config.Bind(
+            "Door Markers", "Enabled", true,
+            "Show icon/arrow markers pointing to off-screen locked doors.");
+
+        DoorMarkersStyle = Config.Bind(
+            "Door Markers", "Style", "Icon",
+            "Marker style: Icon (door sprite) or Arrow (directional arrow like player markers).");
+
+        DoorMarkersColor = Config.Bind(
+            "Door Markers", "Color", "255,128,0,255",
+            "Marker tint color (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
+
+        DoorMarkersSize = Config.Bind(
+            "Door Markers", "Size", 1.0f,
+            "Marker size multiplier (1.0 = default 64×64 pixels).");
+
+        DoorMarkersMargin = Config.Bind(
+            "Door Markers", "Margin", 60.0f,
+            "Marker Hud Distance Margin (60.0 = default).");
+
+        // Crafted Markers
+        CraftedMarkersEnabled = Config.Bind(
+            "Crafted Markers", "Enabled", true,
+            "Show crafted/stockpiled markers on items in the buy-sell menu.");
+
+        CraftedMarkersPosition = Config.Bind("Crafted Markers", "Position", "BottomRight",
+            "Corner of each item slot where the marker is drawn: TopLeft or BottomRight.");
+
+        // Numbered Ranks
+        NumberedRanksEnabled = Config.Bind(
+            "Numbered Ranks", "Enabled", true,
+            "Replace the item rank dots with a text label.");
+
+        NumberedRanksStyle = Config.Bind(
+            "Numbered Ranks", "Style", "Number",
+            "Rank label style: Default (original dots), Number (1-10), or Roman (I-X).");
+
+        UpdateColorsFromConfig();
+        SetupFileWatcher();
+
+        var modOptionsType = Type.GetType("SaS2ModOptions.SaS2ModOptions, amione.SaS2ModOptions");
+        if (modOptionsType != null)
+        {
+            TryRegisterModOptions();
+            Log.LogInfo("Registered configs with SaS2ModOptions.");
+        }
+        else
+        {
+            Log.LogInfo("SaS2ModOptions not present, config file only.");
+        }
+
+        new Harmony(PluginInfo.PluginGuid).PatchAll();
+        Log.LogInfo($"{PluginInfo.PluginName} v{PluginInfo.PluginVersion} loaded.");
+    }
+
+    // Helpers
+
+    private void SetupFileWatcher()
+    {
+        var configDir = Path.GetDirectoryName(Config.ConfigFilePath);
+        var configFile = Path.GetFileName(Config.ConfigFilePath);
+        if (string.IsNullOrEmpty(configDir)) return;
+
+        _debounceTimer = new Timer(1000) { AutoReset = false };
+        _debounceTimer.Elapsed += (_, _) =>
+        {
+            Config.Reload();
+            UpdateColorsFromConfig();
+        };
+
+        _configWatcher = new FileSystemWatcher(configDir, configFile)
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
+            EnableRaisingEvents = true
+        };
+        _configWatcher.Changed += (_, _) =>
+        {
+            _debounceTimer?.Stop();
+            _debounceTimer?.Start();
+        };
+    }
+
+    private static void UpdateColorsFromConfig()
+    {
+        MageMarkersColorParsed = ParseColor(MageMarkersColor.Value, MageMarkersColorParsed);
+        DoorMarkersColorParsed = ParseColor(DoorMarkersColor.Value, DoorMarkersColorParsed);
+    }
+
+    /// <summary>Parses "R,G,B,A" (0-255 each) into a Color. Returns <paramref name="fallback"/> on failure.</summary>
+    private static Color ParseColor(string value, Color fallback)
+    {
+        var parts = value.Split(',');
+        if (parts.Length == 4 &&
+            float.TryParse(parts[0].Trim(), out var r) &&
+            float.TryParse(parts[1].Trim(), out var g) &&
+            float.TryParse(parts[2].Trim(), out var b) &&
+            float.TryParse(parts[3].Trim(), out var a))
+        {
+            return new Color(r / 255f, g / 255f, b / 255f, a / 255f);
+        }
+
+        Instance?.Log.LogWarning($"[SaS2Marksman] Could not parse color '{value}', keeping previous value.");
+        return fallback;
+    }
+
+    /// <summary>Returns 0 = Default, 1 = Number, 2 = Roman based on the NumberedRanksStyle config.</summary>
+    public static int GetRankStyleIndex()
+    {
+        return (NumberedRanksStyle?.Value ?? "Default") switch
+        {
+            "Number" => 1,
+            "Roman" => 2,
+            _ => 0
+        };
+    }
+
+    // ReSharper disable RedundantAssignment
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void TryRegisterModOptions()
+    {
+        var order = 0;
+
+        // Mage Markers
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersEnabled,
+            "Mage Markers",
+            "Enabled",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersStyle,
+            "Mage Markers",
+            "Style (Icon/Arrow)",
+            order += 1,
+            false, ["Icon", "Arrow"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersColor,
+            "Mage Markers",
+            "Color (R,G,B,A)",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersSize,
+            "Mage Markers",
+            "Size",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersMargin,
+            "Mage Markers",
+            "Margin",
+            order += 1);
+
+        // Door Markers
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersEnabled,
+            "Door Markers",
+            "Enabled",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersStyle,
+            "Door Markers",
+            "Style (Icon/Arrow)",
+            order += 1,
+            false, ["Icon", "Arrow"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersColor,
+            "Door Markers",
+            "Color (R,G,B,A)",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersSize,
+            "Door Markers",
+            "Size",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersMargin,
+            "Door Markers",
+            "Margin",
+            order += 1);
+
+        // Crafted Markers
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersEnabled,
+            "Crafted Markers",
+            "Enabled",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersPosition,
+            "Crafted Markers",
+            "Position (TopLeft/BottomRight)",
+            order += 1,
+            false,
+            ["TopLeft", "BottomRight"]);
+
+        // Numbered Ranks
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksEnabled,
+            "Numbered Ranks",
+            "Enabled",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksStyle,
+            "Numbered Ranks",
+            "Style (Default/Number/Roman)",
+            order += 1,
+            false,
+            ["Default", "Number", "Roman"]);
+    }
+    // ReSharper restore RedundantAssignment
+
+    public override bool Unload()
+    {
+        _configWatcher?.Dispose();
+        _debounceTimer?.Dispose();
+        return base.Unload();
+    }
+}
