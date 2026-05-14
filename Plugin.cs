@@ -62,7 +62,7 @@ public class Plugin : BasePlugin
             "Marker style: Icon (mage head sprite) or Arrow (directional arrow like player markers).");
 
         MageMarkersColor = Config.Bind(
-            "Mage Markers", "Color", "200,200,255,255",
+            "Mage Markers", "Color", "200,200,255,1",
             "Marker tint color (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
 
         MageMarkersSize = Config.Bind(
@@ -83,7 +83,7 @@ public class Plugin : BasePlugin
             "Marker style: Icon (door sprite) or Arrow (directional arrow like player markers).");
 
         DoorMarkersColor = Config.Bind(
-            "Door Markers", "Color", "255,128,0,255",
+            "Door Markers", "Color", "255,128,0,1",
             "Marker tint color (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
 
         DoorMarkersSize = Config.Bind(
@@ -172,7 +172,7 @@ public class Plugin : BasePlugin
             float.TryParse(parts[2].Trim(), out var b) &&
             float.TryParse(parts[3].Trim(), out var a))
         {
-            return new Color(r / 255f, g / 255f, b / 255f, a / 255f);
+            return new Color(r / 255f, g / 255f, b / 255f, a);
         }
 
         Instance?.Log.LogWarning($"[SaS2Marksman] Could not parse color '{value}', keeping previous value.");

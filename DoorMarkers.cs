@@ -62,7 +62,7 @@ internal static class DoorMarkers
                 cfg.R / 255f,
                 cfg.G / 255f,
                 cfg.B / 255f,
-                cfg.A / 255f * alpha);
+                cfg.A * alpha);
 
             if (useArrow)
             {

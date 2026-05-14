@@ -61,7 +61,7 @@ internal static class MageMarkers
                 cfg.R / 255f * brightness,
                 cfg.G / 255f * brightness,
                 cfg.B / 255f * brightness,
-                cfg.A / 255f * alpha);
+                cfg.A * alpha);
 
             if (useArrow)
             {
