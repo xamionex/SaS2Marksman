@@ -5,7 +5,7 @@
     <AssemblyName>amione.SaS2Marksman</AssemblyName>
     <Product>SaS2Marksman</Product>
     <ProductDescription>Adds configurable mage markers, door markers, item ranks display, configurable in-game using Mod Options</ProductDescription>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <RestoreAdditionalProjectSources>
