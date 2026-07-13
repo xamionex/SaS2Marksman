@@ -57,7 +57,10 @@ internal static class DoorMarkers
             var relDist = dist / screenHalf.Length();
             var alpha = Math.Min(1f, relDist * 0.15f);
 
-            var cfg = Plugin.DoorMarkersColorParsed;
+            // Unlocked when the player has enough named mage kills to open it,
+            // matching the game's own check in CharBuff.MakeHazeBurnParticles.
+            var unlocked = mageKillReq <= GetNamedMageKills();
+            var cfg = unlocked ? Plugin.DoorMarkersUnlockedColorParsed : Plugin.DoorMarkersLockedColorParsed;
             var col = new Color(
                 cfg.R / 255f,
                 cfg.G / 255f,
@@ -144,5 +147,13 @@ internal static class DoorMarkers
     private static Player GetMainPlayer()
     {
         throw new NotImplementedException("Replaced by PlayerMgr.GetMainPlayer()");
+    }
+
+    [HarmonyReversePatch]
+    [HarmonyPatch(typeof(PlayerMgr), "GetNamedMageKills")]
+    [HarmonyPatch([])]
+    private static int GetNamedMageKills()
+    {
+        throw new NotImplementedException("Replaced by PlayerMgr.GetNamedMageKills()");
     }
 }

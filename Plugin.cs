@@ -28,11 +28,13 @@ public class Plugin : BasePlugin
     // Door Markers
     public static ConfigEntry<bool> DoorMarkersEnabled { get; private set; }
     public static ConfigEntry<string> DoorMarkersStyle { get; private set; } // "Icon" | "Arrow"
-    public static ConfigEntry<string> DoorMarkersColor { get; private set; } // "R,G,B,A" 0-255
+    public static ConfigEntry<string> DoorMarkersLockedColor { get; private set; } // "R,G,B,A" 0-255
+    public static ConfigEntry<string> DoorMarkersUnlockedColor { get; private set; } // "R,G,B,A" 0-255
     public static ConfigEntry<float> DoorMarkersSize { get; private set; }
     public static ConfigEntry<float> DoorMarkersMargin { get; private set; }
 
-    public static Color DoorMarkersColorParsed { get; private set; } = new(255, 128, 0, 255);
+    public static Color DoorMarkersLockedColorParsed { get; private set; } = new(255, 64, 64, 255);
+    public static Color DoorMarkersUnlockedColorParsed { get; private set; } = new(64, 255, 64, 255);
 
     // Crafted Markers
     public static ConfigEntry<bool> CraftedMarkersEnabled { get; private set; }
@@ -82,9 +84,13 @@ public class Plugin : BasePlugin
             "Door Markers", "Style", "Icon",
             "Marker style: Icon (door sprite) or Arrow (directional arrow like player markers).");
 
-        DoorMarkersColor = Config.Bind(
-            "Door Markers", "Color", "255,128,0,1",
-            "Marker tint color (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
+        DoorMarkersLockedColor = Config.Bind(
+            "Door Markers", "Locked Color", "255,64,64,1",
+            "Marker tint for locked doors (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
+
+        DoorMarkersUnlockedColor = Config.Bind(
+            "Door Markers", "Unlocked Color", "64,255,64,1",
+            "Marker tint for unlocked doors (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
 
         DoorMarkersSize = Config.Bind(
             "Door Markers", "Size", 1.0f,
@@ -159,7 +165,8 @@ public class Plugin : BasePlugin
     private static void UpdateColorsFromConfig()
     {
         MageMarkersColorParsed = ParseColor(MageMarkersColor.Value, MageMarkersColorParsed);
-        DoorMarkersColorParsed = ParseColor(DoorMarkersColor.Value, DoorMarkersColorParsed);
+        DoorMarkersLockedColorParsed = ParseColor(DoorMarkersLockedColor.Value, DoorMarkersLockedColorParsed);
+        DoorMarkersUnlockedColorParsed = ParseColor(DoorMarkersUnlockedColor.Value, DoorMarkersUnlockedColorParsed);
     }
 
     /// <summary>Parses "R,G,B,A" (0-255 each) into a Color. Returns <paramref name="fallback"/> on failure.</summary>
@@ -229,9 +236,13 @@ public class Plugin : BasePlugin
             "Style (Icon/Arrow)",
             order += 1,
             false, ["Icon", "Arrow"]);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersColor,
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersLockedColor,
             "Door Markers",
-            "Color (R,G,B,A)",
+            "Locked Color (R,G,B,A)",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersUnlockedColor,
+            "Door Markers",
+            "Unlocked Color (R,G,B,A)",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersSize,
             "Door Markers",
