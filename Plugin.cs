@@ -202,64 +202,65 @@ public class Plugin : BasePlugin
     private static void TryRegisterModOptions()
     {
         var order = 0;
+        const string mod = "Marksman";
 
         // Mage Markers
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersEnabled,
-            "Mage Markers",
+            mod, "Mage Markers",
             "Enabled",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersStyle,
-            "Mage Markers",
+            mod, "Mage Markers",
             "Style (Icon/Arrow)",
             order += 1,
             false, ["Icon", "Arrow"]);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersColor,
-            "Mage Markers",
+            mod, "Mage Markers",
             "Color (R,G,B,A)",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersSize,
-            "Mage Markers",
+            mod, "Mage Markers",
             "Size",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersMargin,
-            "Mage Markers",
+            mod, "Mage Markers",
             "Margin",
             order += 1);
 
         // Door Markers
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersEnabled,
-            "Door Markers",
+            mod, "Door Markers",
             "Enabled",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersStyle,
-            "Door Markers",
+            mod, "Door Markers",
             "Style (Icon/Arrow)",
             order += 1,
             false, ["Icon", "Arrow"]);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersLockedColor,
-            "Door Markers",
+            mod, "Door Markers",
             "Locked Color (R,G,B,A)",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersUnlockedColor,
-            "Door Markers",
+            mod, "Door Markers",
             "Unlocked Color (R,G,B,A)",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersSize,
-            "Door Markers",
+            mod, "Door Markers",
             "Size",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersMargin,
-            "Door Markers",
+            mod, "Door Markers",
             "Margin",
             order += 1);
 
         // Crafted Markers
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersEnabled,
-            "Crafted Markers",
+            mod, "Crafted Markers",
             "Enabled",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersPosition,
-            "Crafted Markers",
+            mod, "Crafted Markers",
             "Position (TopLeft/BottomRight)",
             order += 1,
             false,
@@ -267,11 +268,11 @@ public class Plugin : BasePlugin
 
         // Numbered Ranks
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksEnabled,
-            "Numbered Ranks",
+            mod, "Numbered Ranks",
             "Enabled",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksStyle,
-            "Numbered Ranks",
+            mod, "Numbered Ranks",
             "Style (Default/Number/Roman)",
             order += 1,
             false,
