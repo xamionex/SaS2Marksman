@@ -23,6 +23,7 @@ internal static class CraftedMarkers
         float alpha)
     {
         if (!Plugin.CraftedMarkersEnabled.Value) return;
+        if (Plugin.CraftedMarkersHideInMenus.Value && Plugin.IsAnyMenuOpen()) return;
 
         // Only run on the BuySell screen (screen index 12) and component type 14 (item grid)
         var levelBuySell = __instance.screen.player.menu.GetLevelByScreen(12);

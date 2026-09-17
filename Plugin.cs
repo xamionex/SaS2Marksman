@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Timers;
 using BepInEx;
@@ -7,6 +9,9 @@ using BepInEx.NET.Common;
 using BepInEx.Configuration;
 using Common;
 using HarmonyLib;
+using ProjectMage.gamestate;
+using ProjectMage.player;
+using ProjectMage.player.menu;
 
 namespace SaS2Marksman;
 
@@ -43,6 +48,12 @@ public class Plugin : BasePlugin
     // Numbered Ranks
     public static ConfigEntry<bool> NumberedRanksEnabled { get; private set; }
     public static ConfigEntry<string> NumberedRanksStyle { get; private set; } // "Default" | "Number" | "Roman"
+
+    // Hide in Menus
+    public static ConfigEntry<bool> MageMarkersHideInMenus { get; private set; }
+    public static ConfigEntry<bool> DoorMarkersHideInMenus { get; private set; }
+    public static ConfigEntry<bool> CraftedMarkersHideInMenus { get; private set; }
+    public static ConfigEntry<bool> NumberedRanksHideInMenus { get; private set; }
 
     //
 
@@ -116,6 +127,23 @@ public class Plugin : BasePlugin
         NumberedRanksStyle = Config.Bind(
             "Numbered Ranks", "Style", "Number",
             "Rank label style: Default (original dots), Number (1-10), or Roman (I-X).");
+
+        // Hide in Menus
+        MageMarkersHideInMenus = Config.Bind(
+            "Mage Markers", "Hide in Menus", true,
+            "Hide mage markers while any menu is open (including Mod Options and Dev Tools).");
+
+        DoorMarkersHideInMenus = Config.Bind(
+            "Door Markers", "Hide in Menus", true,
+            "Hide door markers while any menu is open (including Mod Options and Dev Tools).");
+
+        CraftedMarkersHideInMenus = Config.Bind(
+            "Crafted Markers", "Hide in Menus", true,
+            "Hide crafted/stockpiled markers while any menu is open (including Mod Options and Dev Tools).");
+
+        NumberedRanksHideInMenus = Config.Bind(
+            "Numbered Ranks", "Hide in Menus", true,
+            "Hide rank labels while any menu is open (including Mod Options and Dev Tools).");
 
         UpdateColorsFromConfig();
         SetupFileWatcher();
@@ -195,6 +223,36 @@ public class Plugin : BasePlugin
             "Roman" => 2,
             _ => 0
         };
+    }
+
+    /// <summary>
+    /// Returns true when any local player has a modal menu open. Mirrors the detection used by
+    /// SaS2Pauser: an active level whose screen carries uiFlag 9 (Modal). Mod Options and Dev
+    /// Tools add that flag to their own screens, so they are covered too.
+    /// </summary>
+    private static readonly FieldInfo LevelListField = AccessTools.Field(typeof(PlayerMenu), "level");
+
+    public static bool IsAnyMenuOpen()
+    {
+        if (GameState.state != 1) return false;
+
+        var players = PlayerMgr.player;
+        if (players == null || LevelListField == null) return false;
+
+        foreach (var player in players)
+        {
+            if (player?.menu == null) continue;
+            if (LevelListField.GetValue(player.menu) is not List<LevelBase> levelList) continue;
+
+            foreach (var level in levelList)
+            {
+                if (level == null || !level.IsActive()) continue;
+                if (level.screen?.uiFlag == null) continue;
+                if (level.screen.uiFlag.Contains(9)) return true;
+            }
+        }
+
+        return false;
     }
 
     // ReSharper disable RedundantAssignment
@@ -277,6 +335,24 @@ public class Plugin : BasePlugin
             order += 1,
             false,
             ["Default", "Number", "Roman"]);
+
+        // Hide in Menus
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersHideInMenus,
+            mod, "Mage Markers",
+            "Hide in Menus",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersHideInMenus,
+            mod, "Door Markers",
+            "Hide in Menus",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersHideInMenus,
+            mod, "Crafted Markers",
+            "Hide in Menus",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksHideInMenus,
+            mod, "Numbered Ranks",
+            "Hide in Menus",
+            order += 1);
     }
     // ReSharper restore RedundantAssignment
 

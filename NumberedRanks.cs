@@ -79,6 +79,14 @@ internal static class NumberedRanks
         var style = Plugin.NumberedRanksEnabled.Value ? Plugin.GetRankStyleIndex() : 0;
         if (style != 0 && rank is > 0 and <= 10)
         {
+            if (Plugin.NumberedRanksHideInMenus.Value && Plugin.IsAnyMenuOpen())
+            {
+                // Fall through to the original sprite draw while a menu is open.
+                SpriteTools.sprite.Draw(texture, position, sourceRectangle, color, rotation, origin, scale,
+                    effects, layerDepth);
+                return;
+            }
+
             // Draw text label offset slightly so it reads cleanly over the slot
             position.X -= 10f;
             position.Y += 6f;

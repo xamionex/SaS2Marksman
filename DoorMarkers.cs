@@ -20,6 +20,7 @@ internal static class DoorMarkers
     public static void DrawDoorMarkers()
     {
         if (!Plugin.DoorMarkersEnabled.Value) return;
+        if (Plugin.DoorMarkersHideInMenus.Value && Plugin.IsAnyMenuOpen()) return;
 
         var mainPlayer = GetMainPlayer();
         var mainChar = CharMgr.character[mainPlayer.charIdx];

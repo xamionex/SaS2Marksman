@@ -22,6 +22,7 @@ internal static class MageMarkers
     public static void DrawMageMarkers()
     {
         if (!Plugin.MageMarkersEnabled.Value) return;
+        if (Plugin.MageMarkersHideInMenus.Value && Plugin.IsAnyMenuOpen()) return;
 
         var mainPlayer = GetMainPlayer();
         if (mainPlayer.charIdx < 0) return;
