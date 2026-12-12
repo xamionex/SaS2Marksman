@@ -72,27 +72,31 @@ internal static class NumberedRanks
     }
 
     /// Drop-in replacement for the SpriteBatch.Draw call inside UIRender.DrawUpgrade.
-    /// When NumberedRanks is disabled, or style is Default, delegates to the original draw.
+    /// Default delegates to the original draw. Disabled draws nothing.
     public static void DrawRank(Texture2D texture, Vector2 position, Rectangle? sourceRectangle, Color color,
         float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth, int rank)
     {
-        var style = Plugin.NumberedRanksEnabled.Value ? Plugin.GetRankStyleIndex() : 0;
+        var menuOpen = Plugin.IsAnyMenuOpen();
+        var styleName = menuOpen
+            ? Plugin.NumberedRanksStyleInInventory?.Value
+            : Plugin.NumberedRanksStyleOutside?.Value;
+        var style = Plugin.NumberedRanksEnabled.Value ? Plugin.GetRankStyleIndex(styleName) : 0;
+        if (style == 3)
+            return;
+
         if (style != 0 && rank is > 0 and <= 10)
         {
-            if (Plugin.NumberedRanksHideInMenus.Value && Plugin.IsAnyMenuOpen())
-            {
-                // Fall through to the original sprite draw while a menu is open.
-                SpriteTools.sprite.Draw(texture, position, sourceRectangle, color, rotation, origin, scale,
-                    effects, layerDepth);
-                return;
-            }
-
             // Draw text label offset slightly so it reads cleanly over the slot
             position.X -= 10f;
             position.Y += 6f;
             RankText.Clear();
             RankText.Append(style == 2 ? Roman[rank] : rank.ToString());
-            Text.DrawText(RankText, position, color, scale * 1.5f, 0);
+            var configured = menuOpen
+                ? Plugin.NumberedRanksColorInInventoryParsed
+                : Plugin.NumberedRanksColorOutsideParsed;
+            var textColor = new Color(configured.R / 255f, configured.G / 255f, configured.B / 255f,
+                configured.A / 255f * (color.A / 255f));
+            Text.DrawText(RankText, position, textColor, scale * 1.5f, 0);
             return;
         }
 

@@ -22,7 +22,14 @@ internal static class MageMarkers
     public static void DrawMageMarkers()
     {
         if (!Plugin.MageMarkersEnabled.Value) return;
-        if (Plugin.MageMarkersHideInMenus.Value && Plugin.IsAnyMenuOpen()) return;
+
+        var style = Plugin.MageMarkersStyle.Value ?? "Icon";
+        if (string.Equals(style, "Disabled", StringComparison.OrdinalIgnoreCase)) return;
+
+        var useArrow = string.Equals(style, "Arrow", StringComparison.OrdinalIgnoreCase);
+        var cfg = Plugin.IsAnyMenuOpen()
+            ? Plugin.MageMarkersColorInInventoryParsed
+            : Plugin.MageMarkersColorOutsideParsed;
 
         var mainPlayer = GetMainPlayer();
         if (mainPlayer.charIdx < 0) return;
@@ -31,8 +38,6 @@ internal static class MageMarkers
         var screenSize = new Vector2(viewport.Width, viewport.Height);
         var screenHalf = screenSize * 0.5f;
         var mainChar = CharMgr.character[mainPlayer.charIdx];
-
-        var useArrow = string.Equals(Plugin.MageMarkersStyle.Value, "Arrow", StringComparison.OrdinalIgnoreCase);
 
         SpriteTools.End();
         SpriteTools.BeginAlpha();
@@ -57,12 +62,11 @@ internal static class MageMarkers
             var brightness = MathHelper.Clamp(1f - distRatio * 0.1f, 0.25f, 1f);
 
             // Combine with configured color
-            var cfg = Plugin.MageMarkersColorParsed;
             var col = new Color(
                 cfg.R / 255f * brightness,
                 cfg.G / 255f * brightness,
                 cfg.B / 255f * brightness,
-                cfg.A * alpha);
+                cfg.A / 255f * alpha);
 
             if (useArrow)
             {

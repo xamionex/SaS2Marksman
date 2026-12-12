@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -23,37 +24,51 @@ public class Plugin : BasePlugin
 
     // Mage Markers
     public static ConfigEntry<bool> MageMarkersEnabled { get; private set; }
-    public static ConfigEntry<string> MageMarkersStyle { get; private set; } // "Icon" | "Arrow"
-    public static ConfigEntry<string> MageMarkersColor { get; private set; } // "R,G,B,A" 0-255
+    public static ConfigEntry<string> MageMarkersStyle { get; private set; } // "Icon" | "Arrow" | "Disabled"
+    public static ConfigEntry<string> MageMarkersColorInInventory { get; private set; } // "R,G,B,A" RGB 0-255, A 0-1
+    public static ConfigEntry<string> MageMarkersColorOutside { get; private set; } // "R,G,B,A" RGB 0-255, A 0-1
     public static ConfigEntry<float> MageMarkersSize { get; private set; }
     public static ConfigEntry<float> MageMarkersMargin { get; private set; }
 
-    public static Color MageMarkersColorParsed { get; private set; } = new(200, 200, 255, 255);
+    public static Color MageMarkersColorInInventoryParsed { get; private set; } = new(200, 200, 255, 255);
+    public static Color MageMarkersColorOutsideParsed { get; private set; } = new(200, 200, 255, 255);
 
     // Door Markers
     public static ConfigEntry<bool> DoorMarkersEnabled { get; private set; }
-    public static ConfigEntry<string> DoorMarkersStyle { get; private set; } // "Icon" | "Arrow"
-    public static ConfigEntry<string> DoorMarkersLockedColor { get; private set; } // "R,G,B,A" 0-255
-    public static ConfigEntry<string> DoorMarkersUnlockedColor { get; private set; } // "R,G,B,A" 0-255
+    public static ConfigEntry<string> DoorMarkersStyle { get; private set; } // "Icon" | "Arrow" | "Disabled"
+    public static ConfigEntry<string> DoorMarkersLockedColorInInventory { get; private set; }
+    public static ConfigEntry<string> DoorMarkersLockedColorOutside { get; private set; }
+    public static ConfigEntry<string> DoorMarkersUnlockedColorInInventory { get; private set; }
+    public static ConfigEntry<string> DoorMarkersUnlockedColorOutside { get; private set; }
     public static ConfigEntry<float> DoorMarkersSize { get; private set; }
     public static ConfigEntry<float> DoorMarkersMargin { get; private set; }
 
-    public static Color DoorMarkersLockedColorParsed { get; private set; } = new(255, 64, 64, 255);
-    public static Color DoorMarkersUnlockedColorParsed { get; private set; } = new(64, 255, 64, 255);
+    public static Color DoorMarkersLockedColorInInventoryParsed { get; private set; } = new(255, 64, 64, 255);
+    public static Color DoorMarkersLockedColorOutsideParsed { get; private set; } = new(255, 64, 64, 255);
+    public static Color DoorMarkersUnlockedColorInInventoryParsed { get; private set; } = new(64, 255, 64, 255);
+    public static Color DoorMarkersUnlockedColorOutsideParsed { get; private set; } = new(64, 255, 64, 255);
 
-    // Crafted Markers
-    public static ConfigEntry<bool> CraftedMarkersEnabled { get; private set; }
-    public static ConfigEntry<string> CraftedMarkersPosition { get; private set; } // "TopLeft" | "BottomRight"
+    // Owned Markers
+    public static ConfigEntry<string> OwnedMarkersShopsStyle { get; private set; } // "Off" | "Icon" | "Number" | "Roman"
+    public static ConfigEntry<string> OwnedMarkersShopsColor { get; private set; }
+    public static ConfigEntry<string> OwnedMarkersCraftingStyle { get; private set; } // "Off" | "Icon" | "Number" | "Roman"
+    public static ConfigEntry<string> OwnedMarkersCraftingColor { get; private set; }
+    public static ConfigEntry<string> OwnedMarkersOtherStyle { get; private set; } // "Off" | "Icon" | "Number" | "Roman"
+    public static ConfigEntry<string> OwnedMarkersOtherColor { get; private set; }
+
+    public static Color OwnedMarkersShopsColorParsed { get; private set; } = new(102, 255, 102, 255);
+    public static Color OwnedMarkersCraftingColorParsed { get; private set; } = new(102, 255, 255, 255);
+    public static Color OwnedMarkersOtherColorParsed { get; private set; } = new(255, 255, 255, 255);
 
     // Numbered Ranks
     public static ConfigEntry<bool> NumberedRanksEnabled { get; private set; }
-    public static ConfigEntry<string> NumberedRanksStyle { get; private set; } // "Default" | "Number" | "Roman"
+    public static ConfigEntry<string> NumberedRanksStyleInInventory { get; private set; } // "Default" | "Number" | "Roman" | "Disabled"
+    public static ConfigEntry<string> NumberedRanksStyleOutside { get; private set; } // "Default" | "Number" | "Roman" | "Disabled"
+    public static ConfigEntry<string> NumberedRanksColorInInventory { get; private set; }
+    public static ConfigEntry<string> NumberedRanksColorOutside { get; private set; }
 
-    // Hide in Menus
-    public static ConfigEntry<bool> MageMarkersHideInMenus { get; private set; }
-    public static ConfigEntry<bool> DoorMarkersHideInMenus { get; private set; }
-    public static ConfigEntry<bool> CraftedMarkersHideInMenus { get; private set; }
-    public static ConfigEntry<bool> NumberedRanksHideInMenus { get; private set; }
+    public static Color NumberedRanksColorInInventoryParsed { get; private set; } = new(255, 255, 255, 255);
+    public static Color NumberedRanksColorOutsideParsed { get; private set; } = new(255, 255, 255, 255);
 
     //
 
@@ -72,15 +87,24 @@ public class Plugin : BasePlugin
 
         MageMarkersStyle = Config.Bind(
             "Mage Markers", "Style", "Icon",
-            "Marker style: Icon (mage head sprite) or Arrow (directional arrow like player markers).");
+            "Marker style: Icon (mage head sprite), Arrow (directional arrow like player markers), or Disabled (hide).");
 
-        MageMarkersColor = Config.Bind(
+        // Legacy single color, bound only to adopt its stored value before removal.
+        var legacyMageColor = Config.Bind(
             "Mage Markers", "Color", "200,200,255,1",
-            "Marker tint color (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
+            "Renamed to Color in Inventory and Color outside of Inventory.");
+
+        MageMarkersColorInInventory = Config.Bind(
+            "Mage Markers", "Color in Inventory", legacyMageColor.Value,
+            "Marker tint while a menu is open (R,G,B 0-255, A 0-1). Distance-based fade is applied on top of the alpha.");
+
+        MageMarkersColorOutside = Config.Bind(
+            "Mage Markers", "Color outside of Inventory", legacyMageColor.Value,
+            "Marker tint while no menu is open (R,G,B 0-255, A 0-1). Distance-based fade is applied on top of the alpha.");
 
         MageMarkersSize = Config.Bind(
             "Mage Markers", "Size", 1.0f,
-            "Marker size multiplier (1.0 = default 64×64 pixels).");
+            "Marker size multiplier (1.0 = default 64x64 pixels).");
 
         MageMarkersMargin = Config.Bind(
             "Mage Markers", "Margin", 60.0f,
@@ -93,57 +117,104 @@ public class Plugin : BasePlugin
 
         DoorMarkersStyle = Config.Bind(
             "Door Markers", "Style", "Icon",
-            "Marker style: Icon (door sprite) or Arrow (directional arrow like player markers).");
+            "Marker style: Icon (door sprite), Arrow (directional arrow like player markers), or Disabled (hide).");
 
-        DoorMarkersLockedColor = Config.Bind(
+        // Legacy single colors, bound only to adopt their stored values before removal.
+        var legacyDoorLockedColor = Config.Bind(
             "Door Markers", "Locked Color", "255,64,64,1",
-            "Marker tint for locked doors (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
-
-        DoorMarkersUnlockedColor = Config.Bind(
+            "Renamed to Locked Color in Inventory and Locked Color outside of Inventory.");
+        var legacyDoorUnlockedColor = Config.Bind(
             "Door Markers", "Unlocked Color", "64,255,64,1",
-            "Marker tint for unlocked doors (R,G,B,A in 0-255). Distance-based fade is applied on top of the alpha.");
+            "Renamed to Unlocked Color in Inventory and Unlocked Color outside of Inventory.");
+
+        DoorMarkersLockedColorInInventory = Config.Bind(
+            "Door Markers", "Locked Color in Inventory", legacyDoorLockedColor.Value,
+            "Marker tint for locked doors while a menu is open (R,G,B 0-255, A 0-1).");
+
+        DoorMarkersLockedColorOutside = Config.Bind(
+            "Door Markers", "Locked Color outside of Inventory", legacyDoorLockedColor.Value,
+            "Marker tint for locked doors while no menu is open (R,G,B 0-255, A 0-1).");
+
+        DoorMarkersUnlockedColorInInventory = Config.Bind(
+            "Door Markers", "Unlocked Color in Inventory", legacyDoorUnlockedColor.Value,
+            "Marker tint for unlocked doors while a menu is open (R,G,B 0-255, A 0-1).");
+
+        DoorMarkersUnlockedColorOutside = Config.Bind(
+            "Door Markers", "Unlocked Color outside of Inventory", legacyDoorUnlockedColor.Value,
+            "Marker tint for unlocked doors while no menu is open (R,G,B 0-255, A 0-1).");
 
         DoorMarkersSize = Config.Bind(
             "Door Markers", "Size", 1.0f,
-            "Marker size multiplier (1.0 = default 64×64 pixels).");
+            "Marker size multiplier (1.0 = default 64x64 pixels).");
 
         DoorMarkersMargin = Config.Bind(
             "Door Markers", "Margin", 60.0f,
             "Marker Hud Distance Margin (60.0 = default).");
 
-        // Crafted Markers
-        CraftedMarkersEnabled = Config.Bind(
+        // Owned Markers
+        // Legacy section, bound only to adopt its stored values before removal.
+        var legacyCraftedEnabled = Config.Bind(
             "Crafted Markers", "Enabled", true,
-            "Show crafted/stockpiled markers on items in the buy-sell menu.");
+            "Renamed to Owned Markers.");
+        var defaultOwnedStyle = legacyCraftedEnabled.Value ? "Number" : "Off";
 
-        CraftedMarkersPosition = Config.Bind("Crafted Markers", "Position", "BottomRight",
-            "Corner of each item slot where the marker is drawn: TopLeft or BottomRight.");
+        OwnedMarkersShopsStyle = Config.Bind("Owned Markers", "Shops Style", defaultOwnedStyle,
+            "Owned marker style in shops: Off, Icon, Number (1-10+) or Roman (I-X).");
+
+        OwnedMarkersShopsColor = Config.Bind("Owned Markers", "Shops Color", "102,255,102,1",
+            "Owned count color in shops (R,G,B 0-255, A 0-1).");
+
+        OwnedMarkersCraftingStyle = Config.Bind("Owned Markers", "Crafting Style", defaultOwnedStyle,
+            "Owned marker style in crafting: Off, Icon, Number (1-10+) or Roman (I-X).");
+
+        OwnedMarkersCraftingColor = Config.Bind("Owned Markers", "Crafting Color", "102,255,255,1",
+            "Owned count color in crafting (R,G,B 0-255, A 0-1).");
+
+        OwnedMarkersOtherStyle = Config.Bind("Owned Markers", "Other Menus Style", "Off",
+            "Owned marker style in other item grids: Off, Icon, Number (1-10+) or Roman (I-X).");
+
+        OwnedMarkersOtherColor = Config.Bind("Owned Markers", "Other Menus Color", "255,255,255,1",
+            "Owned count color in other item grids (R,G,B 0-255, A 0-1).");
 
         // Numbered Ranks
         NumberedRanksEnabled = Config.Bind(
             "Numbered Ranks", "Enabled", true,
             "Replace the item rank dots with a text label.");
 
-        NumberedRanksStyle = Config.Bind(
+        // Legacy single style, bound only to adopt its stored value before removal.
+        var legacyRankStyle = Config.Bind(
             "Numbered Ranks", "Style", "Number",
-            "Rank label style: Default (original dots), Number (1-10), or Roman (I-X).");
+            "Renamed to Style in Inventory and Style outside of Inventory.");
 
-        // Hide in Menus
-        MageMarkersHideInMenus = Config.Bind(
-            "Mage Markers", "Hide in Menus", true,
-            "Hide mage markers while any menu is open (including Mod Options and Dev Tools).");
+        NumberedRanksStyleInInventory = Config.Bind(
+            "Numbered Ranks", "Style in Inventory", legacyRankStyle.Value,
+            "Rank label style while a menu is open: Default (original dots), Number (1-10), Roman (I-X), or Disabled (hide).");
 
-        DoorMarkersHideInMenus = Config.Bind(
-            "Door Markers", "Hide in Menus", true,
-            "Hide door markers while any menu is open (including Mod Options and Dev Tools).");
+        NumberedRanksStyleOutside = Config.Bind(
+            "Numbered Ranks", "Style outside of Inventory", legacyRankStyle.Value,
+            "Rank label style while no menu is open: Default (original dots), Number (1-10), Roman (I-X), or Disabled (hide).");
 
-        CraftedMarkersHideInMenus = Config.Bind(
-            "Crafted Markers", "Hide in Menus", true,
-            "Hide crafted/stockpiled markers while any menu is open (including Mod Options and Dev Tools).");
+        NumberedRanksColorInInventory = Config.Bind(
+            "Numbered Ranks", "Color in Inventory", "255,255,255,1",
+            "Rank label color while a menu is open (R,G,B 0-255, A 0-1).");
 
-        NumberedRanksHideInMenus = Config.Bind(
-            "Numbered Ranks", "Hide in Menus", true,
-            "Hide rank labels while any menu is open (including Mod Options and Dev Tools).");
+        NumberedRanksColorOutside = Config.Bind(
+            "Numbered Ranks", "Color outside of Inventory", "255,255,255,1",
+            "Rank label color while no menu is open (R,G,B 0-255, A 0-1).");
+
+        DropLegacyEntry("Mage Markers", "Color", "200,200,255,1");
+        DropLegacyEntry("Door Markers", "Locked Color", "255,64,64,1");
+        DropLegacyEntry("Door Markers", "Unlocked Color", "64,255,64,1");
+        DropLegacyEntry("Mage Markers", "Hide in Menus", true);
+        DropLegacyEntry("Door Markers", "Hide in Menus", true);
+        DropLegacyEntry("Numbered Ranks", "Style", "Number");
+        DropLegacyEntry("Numbered Ranks", "Hide in Menus", true);
+        DropLegacyEntry("Crafted Markers", "Enabled", true);
+        DropLegacyEntry("Crafted Markers", "Position", "TopLeft");
+        DropLegacyEntry("Crafted Markers", "Inventory Color", "0,255,0,1");
+        DropLegacyEntry("Crafted Markers", "Stockpile Color", "0,255,255,1");
+        DropLegacyEntry("Crafted Markers", "Hide in Menus", true);
+        Config.Save();
 
         UpdateColorsFromConfig();
         SetupFileWatcher();
@@ -190,22 +261,53 @@ public class Plugin : BasePlugin
         };
     }
 
-    private static void UpdateColorsFromConfig()
+    /// <summary>
+    /// Binds a legacy entry so a value stored on disk is adopted, then removes it so the next save
+    /// no longer writes the stale key.
+    /// </summary>
+    private void DropLegacyEntry<T>(string section, string key, T fallback)
     {
-        MageMarkersColorParsed = ParseColor(MageMarkersColor.Value, MageMarkersColorParsed);
-        DoorMarkersLockedColorParsed = ParseColor(DoorMarkersLockedColor.Value, DoorMarkersLockedColorParsed);
-        DoorMarkersUnlockedColorParsed = ParseColor(DoorMarkersUnlockedColor.Value, DoorMarkersUnlockedColorParsed);
+        var definition = new ConfigDefinition(section, key);
+        if (!Config.ContainsKey(definition))
+            Config.Bind(definition, fallback);
+        Config.Remove(definition);
     }
 
-    /// <summary>Parses "R,G,B,A" (0-255 each) into a Color. Returns <paramref name="fallback"/> on failure.</summary>
+    private static void UpdateColorsFromConfig()
+    {
+        MageMarkersColorInInventoryParsed = ParseColor(
+            MageMarkersColorInInventory.Value, MageMarkersColorInInventoryParsed);
+        MageMarkersColorOutsideParsed = ParseColor(
+            MageMarkersColorOutside.Value, MageMarkersColorOutsideParsed);
+        DoorMarkersLockedColorInInventoryParsed = ParseColor(
+            DoorMarkersLockedColorInInventory.Value, DoorMarkersLockedColorInInventoryParsed);
+        DoorMarkersLockedColorOutsideParsed = ParseColor(
+            DoorMarkersLockedColorOutside.Value, DoorMarkersLockedColorOutsideParsed);
+        DoorMarkersUnlockedColorInInventoryParsed = ParseColor(
+            DoorMarkersUnlockedColorInInventory.Value, DoorMarkersUnlockedColorInInventoryParsed);
+        DoorMarkersUnlockedColorOutsideParsed = ParseColor(
+            DoorMarkersUnlockedColorOutside.Value, DoorMarkersUnlockedColorOutsideParsed);
+        OwnedMarkersShopsColorParsed = ParseColor(
+            OwnedMarkersShopsColor.Value, OwnedMarkersShopsColorParsed);
+        OwnedMarkersCraftingColorParsed = ParseColor(
+            OwnedMarkersCraftingColor.Value, OwnedMarkersCraftingColorParsed);
+        OwnedMarkersOtherColorParsed = ParseColor(
+            OwnedMarkersOtherColor.Value, OwnedMarkersOtherColorParsed);
+        NumberedRanksColorInInventoryParsed = ParseColor(
+            NumberedRanksColorInInventory.Value, NumberedRanksColorInInventoryParsed);
+        NumberedRanksColorOutsideParsed = ParseColor(
+            NumberedRanksColorOutside.Value, NumberedRanksColorOutsideParsed);
+    }
+
+    /// <summary>Parses "R,G,B,A" (R,G,B 0-255, A 0-1) into a Color. Returns <paramref name="fallback"/> on failure.</summary>
     private static Color ParseColor(string value, Color fallback)
     {
         var parts = value.Split(',');
         if (parts.Length == 4 &&
-            float.TryParse(parts[0].Trim(), out var r) &&
-            float.TryParse(parts[1].Trim(), out var g) &&
-            float.TryParse(parts[2].Trim(), out var b) &&
-            float.TryParse(parts[3].Trim(), out var a))
+            float.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var r) &&
+            float.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var g) &&
+            float.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var b) &&
+            float.TryParse(parts[3].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var a))
         {
             return new Color(r / 255f, g / 255f, b / 255f, a);
         }
@@ -214,13 +316,14 @@ public class Plugin : BasePlugin
         return fallback;
     }
 
-    /// <summary>Returns 0 = Default, 1 = Number, 2 = Roman based on the NumberedRanksStyle config.</summary>
-    public static int GetRankStyleIndex()
+    /// <summary>Returns 0 = Default, 1 = Number, 2 = Roman, 3 = Disabled for a style name.</summary>
+    public static int GetRankStyleIndex(string style)
     {
-        return (NumberedRanksStyle?.Value ?? "Default") switch
+        return (style ?? "Default") switch
         {
             "Number" => 1,
             "Roman" => 2,
+            "Disabled" => 3,
             _ => 0
         };
     }
@@ -269,12 +372,16 @@ public class Plugin : BasePlugin
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersStyle,
             mod, "Mage Markers",
-            "Style (Icon/Arrow)",
+            "Style",
             order += 1,
-            false, ["Icon", "Arrow"]);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersColor,
+            false, ["Icon", "Arrow", "Disabled"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersColorInInventory,
             mod, "Mage Markers",
-            "Color (R,G,B,A)",
+            "Color in Inventory",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersColorOutside,
+            mod, "Mage Markers",
+            "Color outside of Inventory",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersSize,
             mod, "Mage Markers",
@@ -292,16 +399,24 @@ public class Plugin : BasePlugin
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersStyle,
             mod, "Door Markers",
-            "Style (Icon/Arrow)",
+            "Style",
             order += 1,
-            false, ["Icon", "Arrow"]);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersLockedColor,
+            false, ["Icon", "Arrow", "Disabled"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersLockedColorInInventory,
             mod, "Door Markers",
-            "Locked Color (R,G,B,A)",
+            "Locked Color in Inventory",
             order += 1);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersUnlockedColor,
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersLockedColorOutside,
             mod, "Door Markers",
-            "Unlocked Color (R,G,B,A)",
+            "Locked Color outside of Inventory",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersUnlockedColorInInventory,
+            mod, "Door Markers",
+            "Unlocked Color in Inventory",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersUnlockedColorOutside,
+            mod, "Door Markers",
+            "Unlocked Color outside of Inventory",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersSize,
             mod, "Door Markers",
@@ -312,46 +427,62 @@ public class Plugin : BasePlugin
             "Margin",
             order += 1);
 
-        // Crafted Markers
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersEnabled,
-            mod, "Crafted Markers",
-            "Enabled",
-            order += 1);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersPosition,
-            mod, "Crafted Markers",
-            "Position (TopLeft/BottomRight)",
+        // Owned Markers
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(OwnedMarkersShopsStyle,
+            mod, "Owned Markers",
+            "Shops Style",
             order += 1,
             false,
-            ["TopLeft", "BottomRight"]);
+            ["Off", "Icon", "Number", "Roman"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(OwnedMarkersShopsColor,
+            mod, "Owned Markers",
+            "Shops Color",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(OwnedMarkersCraftingStyle,
+            mod, "Owned Markers",
+            "Crafting Style",
+            order += 1,
+            false,
+            ["Off", "Icon", "Number", "Roman"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(OwnedMarkersCraftingColor,
+            mod, "Owned Markers",
+            "Crafting Color",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(OwnedMarkersOtherStyle,
+            mod, "Owned Markers",
+            "Other Menus Style",
+            order += 1,
+            false,
+            ["Off", "Icon", "Number", "Roman"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(OwnedMarkersOtherColor,
+            mod, "Owned Markers",
+            "Other Menus Color",
+            order += 1);
 
         // Numbered Ranks
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksEnabled,
             mod, "Numbered Ranks",
             "Enabled",
             order += 1);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksStyle,
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksStyleInInventory,
             mod, "Numbered Ranks",
-            "Style (Default/Number/Roman)",
+            "Style in Inventory",
             order += 1,
             false,
-            ["Default", "Number", "Roman"]);
-
-        // Hide in Menus
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersHideInMenus,
-            mod, "Mage Markers",
-            "Hide in Menus",
-            order += 1);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(DoorMarkersHideInMenus,
-            mod, "Door Markers",
-            "Hide in Menus",
-            order += 1);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(CraftedMarkersHideInMenus,
-            mod, "Crafted Markers",
-            "Hide in Menus",
-            order += 1);
-        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksHideInMenus,
+            ["Default", "Number", "Roman", "Disabled"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksStyleOutside,
             mod, "Numbered Ranks",
-            "Hide in Menus",
+            "Style outside of Inventory",
+            order += 1,
+            false,
+            ["Default", "Number", "Roman", "Disabled"]);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksColorInInventory,
+            mod, "Numbered Ranks",
+            "Color in Inventory",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksColorOutside,
+            mod, "Numbered Ranks",
+            "Color outside of Inventory",
             order += 1);
     }
     // ReSharper restore RedundantAssignment

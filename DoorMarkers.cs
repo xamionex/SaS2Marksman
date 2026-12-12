@@ -20,7 +20,12 @@ internal static class DoorMarkers
     public static void DrawDoorMarkers()
     {
         if (!Plugin.DoorMarkersEnabled.Value) return;
-        if (Plugin.DoorMarkersHideInMenus.Value && Plugin.IsAnyMenuOpen()) return;
+
+        var style = Plugin.DoorMarkersStyle.Value ?? "Icon";
+        if (string.Equals(style, "Disabled", StringComparison.OrdinalIgnoreCase)) return;
+
+        var useArrow = string.Equals(style, "Arrow", StringComparison.OrdinalIgnoreCase);
+        var menuOpen = Plugin.IsAnyMenuOpen();
 
         var mainPlayer = GetMainPlayer();
         var mainChar = CharMgr.character[mainPlayer.charIdx];
@@ -28,8 +33,6 @@ internal static class DoorMarkers
         var viewport = FrameworkImpl.GraphicsDevice.Viewport;
         var screenSize = new Vector2(viewport.Width, viewport.Height);
         var screenHalf = screenSize * 0.5f;
-
-        var useArrow = string.Equals(Plugin.DoorMarkersStyle.Value, "Arrow", StringComparison.OrdinalIgnoreCase);
 
         foreach (var character in CharMgr.character)
         {
@@ -61,12 +64,18 @@ internal static class DoorMarkers
             // Unlocked when the player has enough named mage kills to open it,
             // matching the game's own check in CharBuff.MakeHazeBurnParticles.
             var unlocked = mageKillReq <= GetNamedMageKills();
-            var cfg = unlocked ? Plugin.DoorMarkersUnlockedColorParsed : Plugin.DoorMarkersLockedColorParsed;
+            var cfg = unlocked
+                ? menuOpen
+                    ? Plugin.DoorMarkersUnlockedColorInInventoryParsed
+                    : Plugin.DoorMarkersUnlockedColorOutsideParsed
+                : menuOpen
+                    ? Plugin.DoorMarkersLockedColorInInventoryParsed
+                    : Plugin.DoorMarkersLockedColorOutsideParsed;
             var col = new Color(
                 cfg.R / 255f,
                 cfg.G / 255f,
                 cfg.B / 255f,
-                cfg.A * alpha);
+                cfg.A / 255f * alpha);
 
             if (useArrow)
             {
