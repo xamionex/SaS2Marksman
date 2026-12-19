@@ -9,7 +9,7 @@ old owned or stockpiled icon instead of a count. The old Crafted Markers setting
 to Owned Markers.
 
 Numbered ranks have separate in-menu and out-of-menu styles (Default, Number, Roman or
-Disabled) and separate RGBA colors. Mage and door markers have separate in-menu and
+Disabled) and separate RGBA colors. Rank text has a Size multiplier and an optional Show Zero. Mage and door markers have separate in-menu and
 out-of-menu RGBA colors and Icon, Arrow or Disabled styles.
 
 Made with https://github.com/xamionex/SaltAndSacrificeBepInExTemplate

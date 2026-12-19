@@ -6,7 +6,9 @@ using System.Text;
 using Common;
 using HarmonyLib;
 using Menumancer.hud;
+using LootHero.loot;
 using Menumancer.UIFormat;
+using ProjectMage.player;
 
 namespace SaS2Marksman;
 
@@ -89,19 +91,53 @@ internal static class NumberedRanks
             // Draw text label offset slightly so it reads cleanly over the slot
             position.X -= 10f;
             position.Y += 6f;
-            RankText.Clear();
-            RankText.Append(style == 2 ? Roman[rank] : rank.ToString());
-            var configured = menuOpen
-                ? Plugin.NumberedRanksColorInInventoryParsed
-                : Plugin.NumberedRanksColorOutsideParsed;
-            var textColor = new Color(configured.R / 255f, configured.G / 255f, configured.B / 255f,
-                configured.A / 255f * (color.A / 255f));
-            Text.DrawText(RankText, position, textColor, scale * 1.5f, 0);
+            DrawLabel(style == 2 ? Roman[rank] : rank.ToString(), position, color.A / 255f, scale, menuOpen);
             return;
         }
 
         // Default: fall through to original sprite draw
         SpriteTools.sprite.Draw(texture, position, sourceRectangle, color, rotation, origin, scale, effects,
             layerDepth);
+    }
+
+    // The game draws nothing for rank 0, so the transpiled draw above never runs for it.
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(UIRender), "DrawUpgrade")]
+    public static void ZeroRankPostfix(Vector2 itemVec, float size, float alpha, LootDef lDef, PlayerItem playerItem)
+    {
+        if (Plugin.NumberedRanksEnabled?.Value != true || Plugin.NumberedRanksShowZero?.Value != true)
+            return;
+
+        // Same rank fields as the game: weapons, armor and ranged weapons are the types with ranks.
+        var field = lDef.type switch
+        {
+            0 => 15,
+            1 or 2 => 13,
+            _ => -1
+        };
+        if (field < 0 || lDef.lootField[field].iData > 0 || playerItem is { upgrade: > 0 })
+            return;
+
+        var menuOpen = Plugin.IsAnyMenuOpen();
+        var style = Plugin.GetRankStyleIndex(menuOpen
+            ? Plugin.NumberedRanksStyleInInventory?.Value
+            : Plugin.NumberedRanksStyleOutside?.Value);
+        if (style is not (1 or 2))
+            return;
+
+        var position = itemVec + new Vector2(-1f, 1f) * size * 32f + new Vector2(-10f, 6f);
+        DrawLabel("0", position, alpha, size * 0.6f, menuOpen);
+    }
+
+    private static void DrawLabel(string label, Vector2 position, float alpha, float scale, bool menuOpen)
+    {
+        RankText.Clear();
+        RankText.Append(label);
+        var configured = menuOpen
+            ? Plugin.NumberedRanksColorInInventoryParsed
+            : Plugin.NumberedRanksColorOutsideParsed;
+        var textColor = new Color(configured.R / 255f, configured.G / 255f, configured.B / 255f,
+            configured.A / 255f * alpha);
+        Text.DrawText(RankText, position, textColor, scale * 1.5f * Plugin.NumberedRanksSize.Value, 0);
     }
 }

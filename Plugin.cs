@@ -62,6 +62,8 @@ public class Plugin : BasePlugin
 
     // Numbered Ranks
     public static ConfigEntry<bool> NumberedRanksEnabled { get; private set; }
+    public static ConfigEntry<bool> NumberedRanksShowZero { get; private set; }
+    public static ConfigEntry<float> NumberedRanksSize { get; private set; }
     public static ConfigEntry<string> NumberedRanksStyleInInventory { get; private set; } // "Default" | "Number" | "Roman" | "Disabled"
     public static ConfigEntry<string> NumberedRanksStyleOutside { get; private set; } // "Default" | "Number" | "Roman" | "Disabled"
     public static ConfigEntry<string> NumberedRanksColorInInventory { get; private set; }
@@ -180,6 +182,14 @@ public class Plugin : BasePlugin
         NumberedRanksEnabled = Config.Bind(
             "Numbered Ranks", "Enabled", true,
             "Replace the item rank dots with a text label.");
+
+        NumberedRanksShowZero = Config.Bind(
+            "Numbered Ranks", "Show Zero", false,
+            "Also label weapons, armor and ranged weapons that have no rank yet. Applies to the Number and Roman styles.");
+
+        NumberedRanksSize = Config.Bind(
+            "Numbered Ranks", "Size", 1.0f,
+            "Text size multiplier for the rank label.");
 
         // Legacy single style, bound only to adopt its stored value before removal.
         var legacyRankStyle = Config.Bind(
@@ -463,6 +473,14 @@ public class Plugin : BasePlugin
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksEnabled,
             mod, "Numbered Ranks",
             "Enabled",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksShowZero,
+            mod, "Numbered Ranks",
+            "Show Zero",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksSize,
+            mod, "Numbered Ranks",
+            "Size",
             order += 1);
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(NumberedRanksStyleInInventory,
             mod, "Numbered Ranks",
