@@ -30,6 +30,7 @@ internal static class MageMarkers
         var cfg = Plugin.IsAnyMenuOpen()
             ? Plugin.MageMarkersColorInInventoryParsed
             : Plugin.MageMarkersColorOutsideParsed;
+        var fadeStrength = Plugin.MageMarkersFadeStrength.Value;
 
         var mainPlayer = GetMainPlayer();
         if (mainPlayer.charIdx < 0) return;
@@ -55,11 +56,16 @@ internal static class MageMarkers
 
             var dist = (float)Math.Sqrt(diffSq);
 
-            // Distance-based alpha (fades in as mage moves further away)
+            // Distance-based fade (alpha rises and brightness drops as the mage moves further away)
             var screenDist = (float)Math.Sqrt(screenSq);
             var distRatio = dist / screenDist - 1f;
             var alpha = Math.Min(1f, distRatio * 0.15f);
             var brightness = MathHelper.Clamp(1f - distRatio * 0.1f, 0.25f, 1f);
+
+            // Fade strength 0 ignores the distance and higher values exaggerate it.
+            // LerpPrecise returns the values unchanged at the default strength of 1.
+            alpha = MathHelper.Clamp(MathHelper.LerpPrecise(1f, alpha, fadeStrength), 0f, 1f);
+            brightness = MathHelper.Clamp(MathHelper.LerpPrecise(1f, brightness, fadeStrength), 0.25f, 1f);
 
             // Combine with configured color
             var col = new Color(

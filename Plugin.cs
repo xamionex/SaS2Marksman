@@ -29,6 +29,7 @@ public class Plugin : BasePlugin
     public static ConfigEntry<string> MageMarkersColorOutside { get; private set; } // "R,G,B,A" RGB 0-255, A 0-1
     public static ConfigEntry<float> MageMarkersSize { get; private set; }
     public static ConfigEntry<float> MageMarkersMargin { get; private set; }
+    public static ConfigEntry<float> MageMarkersFadeStrength { get; private set; }
 
     public static Color MageMarkersColorInInventoryParsed { get; private set; } = new(200, 200, 255, 255);
     public static Color MageMarkersColorOutsideParsed { get; private set; } = new(200, 200, 255, 255);
@@ -111,6 +112,12 @@ public class Plugin : BasePlugin
         MageMarkersMargin = Config.Bind(
             "Mage Markers", "Margin", 60.0f,
             "Marker Hud Distance Margin (60.0 = default).");
+
+        MageMarkersFadeStrength = Config.Bind(
+            "Mage Markers", "Fade Strength", 1.0f,
+            new ConfigDescription(
+                "How strongly markers fade with distance (1.0 = default, 0 = always fully visible). Higher values make them fainter.",
+                new AcceptableValueRange<float>(0f, 2f)));
 
         // Door Markers
         DoorMarkersEnabled = Config.Bind(
@@ -400,6 +407,10 @@ public class Plugin : BasePlugin
         SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersMargin,
             mod, "Mage Markers",
             "Margin",
+            order += 1);
+        SaS2ModOptions.SaS2ModOptions.RegisterConfig(MageMarkersFadeStrength,
+            mod, "Mage Markers",
+            "Fade Strength",
             order += 1);
 
         // Door Markers

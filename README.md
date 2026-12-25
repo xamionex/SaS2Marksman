@@ -10,6 +10,7 @@ to Owned Markers.
 
 Numbered ranks have separate in-menu and out-of-menu styles (Default, Number, Roman or
 Disabled) and separate RGBA colors. Rank text has a Size multiplier and an optional Show Zero. Mage and door markers have separate in-menu and
-out-of-menu RGBA colors and Icon, Arrow or Disabled styles.
+out-of-menu RGBA colors and Icon, Arrow or Disabled styles. Mage markers have a Fade Strength for
+their distance fade, from 0 (always fully visible) to 2.
 
 Made with https://github.com/xamionex/SaltAndSacrificeBepInExTemplate
